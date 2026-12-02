@@ -1,0 +1,6 @@
+<gresources>
+  <gresource prefix="/org/nmctl">
+    <file>vpn-services.ini</file>
+    <file>org.nmctl.Gtk4.svg</file>
+  </gresource>
+</gresources>

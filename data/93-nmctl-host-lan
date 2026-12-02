@@ -1,0 +1,124 @@
+#!/usr/bin/python3
+"""NetworkManager dispatcher: route host-originated LAN traffic around Mullvad."""
+import fcntl
+import ipaddress
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+IP = '/usr/sbin/ip'
+NFT = '/usr/sbin/nft'
+TABLE = 'inet nmctl_host_lan'
+OWNER = 'nmctl host LAN v1'
+MARK = '0x6d6f6c65'
+PRIVATE = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
+                                           '169.254.0.0/16', 'fc00::/7', 'fe80::/10')))
+EVENTS = {'up', 'down', 'dhcp4-change', 'dhcp6-change', 'reapply', 'vpn-up', 'vpn-down',
+          'connectivity-change'}
+
+
+def read_json(*args):
+    return json.loads(subprocess.check_output(args, text=True))
+
+
+def lan_paths(links, routes):
+    paths = {}
+    sources = {}
+    for link in links:
+        flags = link.get('flags', [])
+        kind = link.get('linkinfo', {}).get('info_kind')
+        if ('UP' not in flags or 'LOWER_UP' not in flags or link.get('link_type') != 'ether'
+                or kind not in (None, 'bridge', 'bond', 'team', 'vlan', 'macvlan', 'ipvlan')):
+            continue
+        for addr in link.get('addr_info', []):
+            if addr.get('tentative') or addr.get('dadfailed'):
+                continue
+            ip = ipaddress.ip_interface(f"{addr['local']}/{addr['prefixlen']}")
+            sources.setdefault((link['ifname'], ip.version), []).append(ip)
+
+    for route in routes:
+        if route.get('type', 'unicast') != 'unicast' or 'linkdown' in route.get('flags', []):
+            continue
+        dst = route.get('dst', 'default')
+        if dst == 'default':
+            continue
+        net = ipaddress.ip_network(dst)
+        key = (route.get('dev'), net.version)
+        if key not in sources or net.prefixlen == 0:
+            continue
+        on_link = not route.get('gateway') and any(net.subnet_of(a.network) for a in sources[key])
+        if on_link or any(net.version == p.version and net.subnet_of(p) for p in PRIVATE):
+            paths.setdefault(key, set()).add(net)
+
+    for key in sources:
+        # Link-local discovery also uses multicast and the limited IPv4 broadcast.
+        special = ('224.0.0.0/24', '239.0.0.0/8', '255.255.255.255/32') if key[1] == 4 else ('ff02::/16',)
+        paths.setdefault(key, set()).update(map(ipaddress.ip_network, special))
+    return paths, sources
+
+
+def rules(paths, sources, links):
+    lines = [f'create table {TABLE} {{ comment "{OWNER}"; }}',
+             f'add chain {TABLE} output {{ type route hook output priority -152; policy accept; }}',
+             f'add chain {TABLE} guard {{ type filter hook postrouting priority 96; policy accept; }}',
+             f'add rule {TABLE} guard meta iif != 0 return',
+             f'add chain {TABLE} source_nat {{ type nat hook postrouting priority 97; policy accept; }}',
+             f'add rule {TABLE} source_nat meta iif != 0 return',
+             f'add rule {TABLE} source_nat ip saddr 0.0.0.0 return',
+             f'add rule {TABLE} source_nat ip6 saddr :: return']
+    # Neighbour discovery and multicast on namespace veths and other virtual
+    # Ethernet links belong to those links, even when address scopes overlap.
+    lan_devices = {dev for dev, _ in paths}
+    other = sorted(link['ifname'] for link in links
+                   if link.get('link_type') == 'ether' and link['ifname'] not in lan_devices)
+    if other:
+        devices = ', '.join(map(json.dumps, other))
+        for chain in ('output', 'guard', 'source_nat'):
+            for scope in ('ip daddr { 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 }',
+                          'ip6 daddr { fe80::/10, ff00::/8 }'):
+                lines.append(f'add rule {TABLE} {chain} oifname {{ {devices} }} {scope} return')
+    for version, family in ((4, 'ip'), (6, 'ip6')):
+        all_nets = set()
+        for (dev, ver), nets in sorted(paths.items()):
+            if ver != version:
+                continue
+            all_nets.update(nets)
+            destinations = ', '.join(map(str, ipaddress.collapse_addresses(nets)))
+            addresses = ', '.join(sorted({str(a.ip) for a in sources[(dev, ver)]}))
+            match = f'oifname {json.dumps(dev)} {family} daddr {{ {destinations} }}'
+            lines.append(f'add rule {TABLE} guard {match} return')
+            lines.append(f'add rule {TABLE} source_nat {match} ct direction original ct mark 0xf41 '
+                         f'{family} saddr != {{ {addresses} }} masquerade')
+        if all_nets:
+            dest = ', '.join(map(str, ipaddress.collapse_addresses(all_nets)))
+            match = f'oifname != "lo" {family} daddr {{ {dest} }}'
+            lines.append(f'add rule {TABLE} output {match} meta mark set {MARK} ct mark set 0xf41')
+            lines.append(f'add rule {TABLE} guard {match} meta mark {MARK} counter drop')
+    return lines
+
+
+def refresh(clear=False):
+    existing = any(e.get('table', {}).get('name') == 'nmctl_host_lan' and
+                   e['table']['family'] == 'inet' for e in read_json(NFT, '-j', 'list', 'tables')['nftables'])
+    lines = []
+    if existing:
+        entries = read_json(NFT, '-j', 'list', 'table', *TABLE.split())['nftables']
+        if not any(e.get('table', {}).get('comment') == OWNER for e in entries):
+            raise RuntimeError('同名 nft 表属于其他程序')
+        lines.append(f'delete table {TABLE}')
+    if not clear:
+        links = read_json(IP, '-j', '-d', 'address', 'show')
+        routes = [r for af in ('-4', '-6') for r in read_json(IP, '-j', af, 'route', 'show', 'table', 'main')]
+        paths, sources = lan_paths(links, routes)
+        if paths:
+            lines.extend(rules(paths, sources, links))
+    if lines:
+        subprocess.run([NFT, '-f', '-'], input='\n'.join(lines) + '\n', text=True, check=True)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] in (['--apply'], ['--clear']) or len(sys.argv) == 3 and sys.argv[2] in EVENTS:
+        with Path('/run/nmctl-host-lan.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            refresh(sys.argv[1:] == ['--clear'])

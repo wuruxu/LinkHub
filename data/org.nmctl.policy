@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>nmctl</vendor>
+  <action id="org.nmctl.manage-bypass">
+    <description>Manage VPN bypass for shared network devices</description>
+    <description xml:lang="zh_CN">管理共享网络设备绕过 VPN 的规则</description>
+    <message>Administrator authentication is required to change shared network routing</message>
+    <message xml:lang="zh_CN">更改共享网络设备路由需要管理员授权</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

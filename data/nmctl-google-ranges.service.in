@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh Google service IP ranges for nmctl
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 @GOOGLE_UPDATER@
+StateDirectory=nmctl
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes

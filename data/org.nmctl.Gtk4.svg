@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>LinkHub</title>
+  <defs>
+    <linearGradient id="antenna">
+      <stop stop-color="#77767b"/>
+      <stop offset=".35" stop-color="#deddda"/>
+      <stop offset=".7" stop-color="#c0bfbc"/>
+      <stop offset="1" stop-color="#9a9996"/>
+    </linearGradient>
+    <linearGradient id="lid" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#62a0ea"/>
+      <stop offset="1" stop-color="#3584e4"/>
+    </linearGradient>
+    <linearGradient id="front">
+      <stop stop-color="#1a5fb4"/>
+      <stop offset=".11" stop-color="#2974cb"/>
+      <stop offset=".88" stop-color="#246dc3"/>
+      <stop offset="1" stop-color="#1a5fb4"/>
+    </linearGradient>
+    <path id="lid-shape" d="M36 43h56c8 0 13 4 16 12l9 25c2 6-2 12-9 12H20c-7 0-11-6-9-12l9-25c3-8 8-12 16-12Z"/>
+  </defs>
+
+  <!-- The aerials sit behind the sloping top of the access point. -->
+  <g fill="url(#antenna)">
+    <rect x="24" y="16" width="10" height="42" rx="5" transform="rotate(-9 29 52)"/>
+    <rect x="94" y="16" width="10" height="42" rx="5" transform="rotate(9 99 52)"/>
+  </g>
+  <g fill="#3d3846">
+    <rect x="21" y="102" width="17" height="9" rx="4"/>
+    <rect x="90" y="102" width="17" height="9" rx="4"/>
+  </g>
+
+  <path fill="#164d92" d="M10 83h108v12c0 8-5 13-13 13H23c-8 0-13-5-13-13Z"/>
+  <path fill="url(#front)" d="M10 82h108v11c0 8-5 13-13 13H23c-8 0-13-5-13-13Z"/>
+  <use href="#lid-shape" fill="#99c1f1"/>
+  <use href="#lid-shape" transform="translate(0 1.5)" fill="url(#lid)"/>
+
+  <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round">
+    <path d="M43 59c12-10 30-10 42 0"/>
+    <path d="M52 68c7-6 17-6 24 0"/>
+  </g>
+  <circle cx="64" cy="77" r="3.8" fill="#fff"/>
+
+  <rect x="23" y="95" width="12" height="5" rx="2.5" fill="#164d92"/>
+  <rect x="24" y="95" width="10" height="4" rx="2" fill="#8ff0a4"/>
+  <g fill="#173d70">
+    <path d="M77 95h13v5h-4v2h-5v-2h-4Z"/>
+    <path d="M95 95h13v5h-4v2h-5v-2h-4Z"/>
+  </g>
+</svg>
