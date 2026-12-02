@@ -5,6 +5,8 @@
 - `nmctl-gtk4`：普通用户运行，通过 libnm 发现 Wi-Fi 和有线共享接口，通过 libnl/nl80211 直接读取无线客户端，不调用 `iw`。
 - `nmctl-daemon`：通过系统 D-Bus 接收路由操作，以 Polkit 验证请求方；仅后台服务拥有网络管理权限。
 
+![LinkHub 界面截图](docs/images/linkhub.png)
+
 ## 编译与运行
 
 Debian 开发依赖：
