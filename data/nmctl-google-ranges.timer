@@ -1,0 +1,10 @@
+[Unit]
+Description=Update nmctl Google address ranges daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

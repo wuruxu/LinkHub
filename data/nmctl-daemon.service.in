@@ -1,0 +1,42 @@
+[Unit]
+Description=nmctl shared network monitoring and routing service
+After=NetworkManager.service
+Wants=NetworkManager.service nmctl-google-ranges.timer
+
+[Service]
+Type=dbus
+BusName=org.nmctl.Daemon
+ExecStart=@DAEMON@
+ExecStartPost=-/usr/bin/python3 @NETNS_HELPER@ --refresh-shares
+ExecStopPost=@DAEMON@ --cleanup
+User=root
+# The daemon opens its log after RuntimeDirectory exists. Opening an append:
+# file here can fail at STDOUT setup before systemd creates that directory.
+StandardOutput=journal
+StandardError=inherit
+SyslogIdentifier=nmctl-daemon
+StateDirectory=nmctl
+StateDirectoryMode=0700
+RuntimeDirectory=nmctl
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=45
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=no
+# setns/unshare require SYS_ADMIN; sysctls apply to private namespaces and owned veths.
+ReadWritePaths=/proc/sys/net/ipv4/conf
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

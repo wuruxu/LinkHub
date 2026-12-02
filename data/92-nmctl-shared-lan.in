@@ -1,0 +1,8 @@
+#!/bin/sh
+case "$2" in
+    up|down|dhcp4-change|reapply)
+        [ -f /var/lib/nmctl/shared-lan ] || exit 0
+        /usr/bin/systemctl is-active --quiet nmctl-daemon.service || exit 0
+        exec /usr/bin/python3 "@NETNS_HELPER@" --refresh-shares
+        ;;
+esac

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LinkHub
+Comment=View Wi-Fi and wired sharing clients and manage per-device VPN bypass
+Exec=nmctl-gtk4
+Icon=org.nmctl.Gtk4
+Terminal=false
+Categories=GTK;Network;Settings;
+StartupNotify=true
